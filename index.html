@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connect 4</title>
+<style>
+  :root {
+    --frame-blue: #1a3fa8;
+    --frame-blue-dark: #0f2a7a;
+    --frame-blue-light: #2f56d6;
+    --slot: #0c2266;
+    --yellow: #ffce00;
+    --yellow-dark: #d9a900;
+    --red: #e8342a;
+    --red-dark: #b8241c;
+    --bg: #eef1f8;
+    --ink: #12204d;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--bg);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    padding: 16px;
+  }
+
+  h1 {
+    font-size: clamp(28px, 6vw, 44px);
+    letter-spacing: 1px;
+    margin: 8px 0 4px;
+    color: var(--frame-blue-dark);
+    text-shadow: 2px 2px 0 #fff;
+  }
+
+  h1 span { color: var(--red); }
+
+  .subtitle {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: #5a6491;
+    margin-bottom: 16px;
+  }
+
+  /* ---------- Setup screen ---------- */
+  #setup {
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px 24px;
+    max-width: 380px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(20,30,80,0.15);
+    text-align: center;
+  }
+
+  #setup h2 {
+    margin-top: 0;
+    font-size: 18px;
+    color: var(--frame-blue-dark);
+  }
+
+  .option-group {
+    margin-bottom: 20px;
+  }
+
+  .option-group label.group-label {
+    display: block;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #8188ab;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  .toggle-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: 2px solid #d8dcef;
+    background: #fff;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    transition: all 0.15s ease;
+  }
+
+  .toggle-btn:hover { border-color: var(--frame-blue-light); }
+
+  .toggle-btn.selected {
+    background: var(--frame-blue);
+    border-color: var(--frame-blue);
+    color: #fff;
+  }
+
+  #startBtn {
+    width: 100%;
+    padding: 14px;
+    background: var(--red);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 var(--red-dark);
+    transition: transform 0.08s ease;
+  }
+
+  #startBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--red-dark); }
+
+  /* ---------- Game screen ---------- */
+  #game { display: none; flex-direction: column; align-items: center; width: 100%; }
+
+  #status {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    min-height: 26px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .status-disc {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: inset 0 -3px 4px rgba(0,0,0,0.25);
+  }
+
+  .board-wrap {
+    position: relative;
+    display: inline-block;
+  }
+
+  #columnHitboxes {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 100%;
+    z-index: 5;
+  }
+
+  .col-hit {
+    cursor: pointer;
+    border-radius: 8px;
+  }
+
+  .col-hit:hover { background: rgba(255,255,255,0.08); }
+
+  #board {
+    position: relative;
+    background: linear-gradient(180deg, var(--frame-blue-light), var(--frame-blue) 15%, var(--frame-blue-dark));
+    border-radius: 14px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 8px;
+    box-shadow: 0 12px 0 var(--frame-blue-dark), 0 18px 24px rgba(10,20,60,0.35);
+    touch-action: manipulation;
+  }
+
+  .cell {
+    width: clamp(34px, 10.5vw, 58px);
+    height: clamp(34px, 10.5vw, 58px);
+    border-radius: 50%;
+    background: var(--slot);
+    box-shadow: inset 0 4px 6px rgba(0,0,0,0.4);
+    position: relative;
+    overflow: visible;
+  }
+
+  .disc {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    animation: drop 0.45s cubic-bezier(.5,0,.75,.9);
+  }
+
+  .disc.yellow {
+    background: radial-gradient(circle at 35% 30%, #fff6c8, var(--yellow) 55%, var(--yellow-dark));
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+
+  .disc.red {
+    background: radial-gradient(circle at 35% 30%, #ffb0a8, var(--red) 55%, var(--red-dark));
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+
+  .disc.win {
+    animation: drop 0.45s cubic-bezier(.5,0,.75,.9), glow 1s ease-in-out infinite alternate;
+    outline: 3px solid #fff;
+    outline-offset: -3px;
+  }
+
+  @keyframes drop {
+    from { transform: translateY(-320px); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes glow {
+    from { box-shadow: 0 0 4px 2px #fff, inset 0 -3px 5px rgba(0,0,0,0.25); }
+    to { box-shadow: 0 0 14px 6px #fff, inset 0 -3px 5px rgba(0,0,0,0.25); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .disc, .disc.win { animation: none !important; }
+  }
+
+  #controls {
+    margin-top: 18px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .ctrl-btn {
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: 2px solid var(--frame-blue);
+    background: #fff;
+    color: var(--frame-blue-dark);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+  }
+
+  .ctrl-btn:hover { background: #e4e9fb; }
+
+  .ctrl-btn.primary {
+    background: var(--frame-blue);
+    color: #fff;
+  }
+
+  .ctrl-btn.primary:hover { background: var(--frame-blue-dark); }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,15,40,0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+
+  #resultCard {
+    background: #fff;
+    border-radius: 16px;
+    padding: 32px 28px;
+    text-align: center;
+    max-width: 320px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+
+  #resultTitle {
+    font-size: 24px;
+    font-weight: 800;
+    margin: 0 0 6px;
+    color: var(--frame-blue-dark);
+  }
+
+  #resultSub {
+    color: #6a729a;
+    margin-bottom: 20px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<h1>CONNECT <span>4</span></h1>
+<div class="subtitle">the classic game of four-in-a-row</div>
+
+<!-- Setup Screen -->
+<div id="setup">
+  <h2>Set Up Your Game</h2>
+
+  <div class="option-group">
+    <label class="group-label">Game Mode</label>
+    <div class="toggle-row" id="modeToggle">
+      <button class="toggle-btn selected" data-mode="pvp">2 Player</button>
+      <button class="toggle-btn" data-mode="pvc">Vs Computer</button>
+    </div>
+  </div>
+
+  <div class="option-group">
+    <label class="group-label">Who Goes First?</label>
+    <div class="toggle-row" id="firstToggle">
+      <button class="toggle-btn selected" data-first="1">Yellow (P1)</button>
+      <button class="toggle-btn" data-first="2">Red (P2)</button>
+      <button class="toggle-btn" data-first="random">Random</button>
+    </div>
+  </div>
+
+  <button id="startBtn">Start Game</button>
+</div>
+
+<!-- Game Screen -->
+<div id="game">
+  <div id="status"></div>
+  <div class="board-wrap">
+    <div id="columnHitboxes"></div>
+    <div id="board"></div>
+  </div>
+  <div id="controls">
+    <button class="ctrl-btn" id="newSetupBtn">Change Setup</button>
+    <button class="ctrl-btn primary" id="restartBtn">Restart</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="resultCard">
+    <div id="resultTitle"></div>
+    <div id="resultSub"></div>
+    <button class="ctrl-btn primary" id="playAgainBtn">Play Again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ROWS = 6, COLS = 7;
+  const EMPTY = 0, P1 = 1, P2 = 2; // P1 = yellow, P2 = red
+
+  let board, currentPlayer, gameOver, mode, startingPlayer, vsComputer;
+
+  const boardEl = document.getElementById('board');
+  const hitboxEl = document.getElementById('columnHitboxes');
+  const statusEl = document.getElementById('status');
+  const setupEl = document.getElementById('setup');
+  const gameEl = document.getElementById('game');
+  const overlayEl = document.getElementById('overlay');
+  const resultTitleEl = document.getElementById('resultTitle');
+  const resultSubEl = document.getElementById('resultSub');
+
+  let selectedMode = 'pvp';
+  let selectedFirst = '1';
+
+  document.getElementById('modeToggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('.toggle-btn');
+    if (!btn) return;
+    selectedMode = btn.dataset.mode;
+    setSelected('modeToggle', btn);
+  });
+
+  document.getElementById('firstToggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('.toggle-btn');
+    if (!btn) return;
+    selectedFirst = btn.dataset.first;
+    setSelected('firstToggle', btn);
+  });
+
+  function setSelected(groupId, btn) {
+    document.querySelectorAll(`#${groupId} .toggle-btn`).forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', () => {
+    mode = selectedMode;
+    vsComputer = mode === 'pvc';
+    startingPlayer = selectedFirst === 'random' ? (Math.random() < 0.5 ? P1 : P2) : parseInt(selectedFirst, 10);
+    setupEl.style.display = 'none';
+    gameEl.style.display = 'flex';
+    initGame();
+  });
+
+  document.getElementById('newSetupBtn').addEventListener('click', () => {
+    gameEl.style.display = 'none';
+    setupEl.style.display = 'block';
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', initGame);
+  document.getElementById('playAgainBtn').addEventListener('click', () => {
+    overlayEl.style.display = 'none';
+    initGame();
+  });
+
+  function initGame() {
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY));
+    currentPlayer = startingPlayer;
+    gameOver = false;
+    overlayEl.style.display = 'none';
+    renderBoard();
+    updateStatus();
+    if (vsComputer && currentPlayer === P2) {
+      setTimeout(computerMove, 500);
+    }
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    hitboxEl.innerHTML = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        boardEl.appendChild(cell);
+      }
+    }
+    for (let c = 0; c < COLS; c++) {
+      const hit = document.createElement('div');
+      hit.className = 'col-hit';
+      hit.dataset.col = c;
+      hit.addEventListener('click', () => handleMove(c));
+      hitboxEl.appendChild(hit);
+    }
+  }
+
+  function updateStatus(message) {
+    if (message) {
+      statusEl.innerHTML = message;
+      return;
+    }
+    const label = currentPlayer === P1 ? 'Yellow' : 'Red';
+    const cls = currentPlayer === P1 ? 'yellow' : 'red';
+    const whoText = vsComputer && currentPlayer === P2 ? `${label}'s Turn (Computer)` : `${label}'s Turn`;
+    statusEl.innerHTML = `<span class="status-disc ${cls}"></span> ${whoText}`;
+  }
+
+  function lowestEmptyRow(col) {
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (board[r][col] === EMPTY) return r;
+    }
+    return -1;
+  }
+
+  function handleMove(col) {
+    if (gameOver) return;
+    if (vsComputer && currentPlayer === P2) return; // block clicks during computer's turn
+    dropDisc(col, currentPlayer);
+  }
+
+  function dropDisc(col, player) {
+    const row = lowestEmptyRow(col);
+    if (row === -1) return false;
+    board[row][col] = player;
+    placeDiscVisual(row, col, player);
+
+    const winningCells = checkWin(row, col, player);
+    if (winningCells) {
+      gameOver = true;
+      highlightWin(winningCells);
+      setTimeout(() => showResult(player), 550);
+      return true;
+    }
+
+    if (isBoardFull()) {
+      gameOver = true;
+      setTimeout(() => showResult(null), 300);
+      return true;
+    }
+
+    currentPlayer = player === P1 ? P2 : P1;
+    updateStatus();
+
+    if (vsComputer && currentPlayer === P2 && !gameOver) {
+      setTimeout(computerMove, 500);
+    }
+    return true;
+  }
+
+  function placeDiscVisual(row, col, player) {
+    const cell = boardEl.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+    const disc = document.createElement('div');
+    disc.className = 'disc ' + (player === P1 ? 'yellow' : 'red');
+    disc.dataset.player = player;
+    cell.appendChild(disc);
+  }
+
+  function isBoardFull() {
+    return board[0].every(v => v !== EMPTY);
+  }
+
+  function checkWin(row, col, player) {
+    const directions = [
+      [[0, 1], [0, -1]],   // horizontal
+      [[1, 0], [-1, 0]],   // vertical
+      [[1, 1], [-1, -1]],  // diagonal down-right / up-left
+      [[1, -1], [-1, 1]],  // diagonal down-left / up-right
+    ];
+
+    for (const pair of directions) {
+      let cells = [[row, col]];
+      for (const [dr, dc] of pair) {
+        let r = row + dr, c = col + dc;
+        while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
+          cells.push([r, c]);
+          r += dr; c += dc;
+        }
+      }
+      if (cells.length >= 4) return cells;
+    }
+    return null;
+  }
+
+  function highlightWin(cells) {
+    cells.forEach(([r, c]) => {
+      const cell = boardEl.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+      const disc = cell.querySelector('.disc');
+      if (disc) disc.classList.add('win');
+    });
+  }
+
+  function showResult(winner) {
+    overlayEl.style.display = 'flex';
+    if (winner === null) {
+      resultTitleEl.textContent = "It's a Draw!";
+      resultSubEl.textContent = 'The grid is full. Great game!';
+    } else {
+      const label = winner === P1 ? 'Yellow' : 'Red';
+      const who = vsComputer && winner === P2 ? `${label} (Computer)` : label;
+      resultTitleEl.textContent = `${who} Wins!`;
+      resultSubEl.textContent = 'Four in a row \u2014 nice one.';
+    }
+  }
+
+  /* ---------- Simple computer AI (plays Red / P2) ---------- */
+  function computerMove() {
+    if (gameOver) return;
+    const col = chooseComputerColumn();
+    if (col !== -1) dropDisc(col, P2);
+  }
+
+  function validColumns() {
+    const cols = [];
+    for (let c = 0; c < COLS; c++) {
+      if (board[0][c] === EMPTY) cols.push(c);
+    }
+    return cols;
+  }
+
+  function wouldWin(col, player) {
+    const row = lowestEmptyRow(col);
+    if (row === -1) return false;
+    board[row][col] = player;
+    const win = checkWin(row, col, player);
+    board[row][col] = EMPTY;
+    return !!win;
+  }
+
+  function chooseComputerColumn() {
+    const cols = validColumns();
+    if (cols.length === 0) return -1;
+
+    // 1. Take a winning move if available
+    for (const c of cols) {
+      if (wouldWin(c, P2)) return c;
+    }
+
+    // 2. Block opponent's winning move
+    for (const c of cols) {
+      if (wouldWin(c, P1)) return c;
+    }
+
+    // 3. Prefer center columns (stronger strategically)
+    const centerOrder = [3, 2, 4, 1, 5, 0, 6];
+    const preferred = centerOrder.filter(c => cols.includes(c));
+
+    // 4. Slight preference for columns that don't hand opponent an easy setup
+    for (const c of preferred) {
+      const row = lowestEmptyRow(c);
+      board[row][c] = P2;
+      let givesOpponentWin = false;
+      const rowAbove = row - 1;
+      if (rowAbove >= 0 && board[rowAbove][c] === EMPTY) {
+        board[rowAbove][c] = P1;
+        if (checkWin(rowAbove, c, P1)) givesOpponentWin = true;
+        board[rowAbove][c] = EMPTY;
+      }
+      board[row][c] = EMPTY;
+      if (!givesOpponentWin) return c;
+    }
+
+    return preferred[0];
+  }
+
+})();
+</script>
+</body>
+</html>
